@@ -1,0 +1,82 @@
+name: Windows x64
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure Rust and MinGW
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component rustfmt
+          rustup override set stable-x86_64-pc-windows-gnu
+          if (!(Test-Path C:\msys64\mingw64\bin\windres.exe)) {
+            C:\msys64\usr\bin\bash.exe -lc "pacman -S --needed --noconfirm mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils"
+          }
+          "C:\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: cargo fmt --check
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Build installer and test silent install on disposable runner
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $setup = "Arc-Setup-10.6.2.exe"
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /INPUTCHARSET UTF8 "/DARC_EXE=$PWD\target\release\Arc.exe" "/DARC_MCP=$PWD\target\release\arc-mcp.exe" "/DOUT=$PWD\$setup" installer\Arc.nsi
+          if ($LASTEXITCODE) { throw "NSIS" }
+          $dir = "$env:LOCALAPPDATA\Programs\Arc"
+          if (Test-Path $dir) { throw "Existing installation" }
+          function InstallArc {
+            $p = Start-Process "$PWD\$setup" -ArgumentList /S -PassThru -Wait
+            if ($p.ExitCode -or !(Test-Path "$dir\Arc.exe")) { throw "Installation failed" }
+          }
+          InstallArc
+          New-Item "$dir\Data" -ItemType Directory
+          Copy-Item demo/Night-Radio.json "$dir\Data\maps.json"
+          $hash = (Get-FileHash demo/Night-Radio.json).Hash
+          InstallArc
+          if ((Get-FileHash "$dir\Data\maps.json").Hash -ne $hash) { throw "Map changed" }
+          Start-Process "$dir\Uninstall.exe" -ArgumentList /S -Wait
+          if ((Test-Path "$dir\Arc.exe") -or (Get-FileHash "$dir\Data\maps.json").Hash -ne $hash) { throw "Uninstall check failed" }
+          New-Item bundle -ItemType Directory
+          Copy-Item $setup,README.md,RELEASE.md,ThirdParty.txt,docs,demo/Night-Radio.json bundle -Recurse
+          Copy-Item README.txt bundle/START-HERE.txt
+          git archive --format=zip --output=source.zip HEAD
+          Expand-Archive source.zip bundle/Source
+          [IO.Compression.ZipFile]::CreateFromDirectory("$PWD\bundle","$PWD\Arc-Windows-x64-10.6.2.zip")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arc-Windows-x64
+          path: |
+            Arc-Windows-x64-10.6.2.zip
+            Arc-Setup-10.6.2.exe
+  draft:
+    needs: verify
+    if: github.ref == 'refs/tags/v10.6.2' && github.event_name == 'push'
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Arc-Windows-x64
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/tags/v10.6.2' && github.event_name == 'push'
+        with:
+          draft: true
+          body_path: RELEASE.md
+          files: |
+            Arc-Windows-x64-10.6.2.zip
+            Arc-Setup-10.6.2.exe

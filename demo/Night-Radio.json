@@ -1,0 +1,4 @@
+[{"name":"Ночной эфир · Демо","nodes":[
+{"id":1,"type":2,"name":"Подготовка","note":"Пять минут о звёздном небе.","x":0,"y":0,"tasks":[{"uid":"a","text":"Выбрать тему","done":true,"status":"done"},{"uid":"b","text":"Написать вступление","status":"active","note":"Две фразы о созвездиях."}]},
+{"id":2,"type":2,"name":"Запись","note":"Запись в студии.","x":405,"y":0,"tasks":[{"uid":"c","text":"Проверить микрофон","status":"planned"},{"uid":"d","text":"Записать выпуск","status":"blocked","waiting":"Студия должна подтвердить время"}]},
+{"id":3,"type":2,"name":"Публикация","note":"Выпуск в пятницу.","x":810,"y":0,"tasks":[{"uid":"e","text":"Нарисовать обложку","status":"planned"},{"uid":"f","text":"Выложить выпуск","status":"planned"}]}],"edges":[[1,2,{"hard":false}],[2,3,{"hard":true,"from_task":"d","to_task":"f"}]]}]
