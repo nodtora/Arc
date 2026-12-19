@@ -1,89 +1,65 @@
-<p align="center">
-  <img src="icon.png" width="88" height="88" alt="Логотип Arc">
-</p>
-
+<p align="center"><img src="icon.png" width="88" height="88" alt="Arc logo"></p>
 <h1 align="center">Arc</h1>
-
-<p align="center"><strong>Локальный редактор дорожных карт для инди-разработчиков и маленьких команд</strong></p>
+<p align="center"><strong>Arc is a local roadmap editor for indie developers and small teams.</strong></p>
+<p align="center">Connect Codex or Claude Desktop through MCP and ask your AI assistant what’s blocking your next build. It can read the tasks, notes and dependencies on your roadmap directly.</p>
 
 <p align="center">
-  От первого прототипа до играбельной демоверсии.<br>
-  Соберите этапы на одной карте и посмотрите, какие задачи уже можно взять в работу.
+  <img alt="Release candidate 10.6.2" src="https://img.shields.io/badge/RC-10.6.2-3454ff">
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-1674d1">
+  <img alt="Rust and egui" src="https://img.shields.io/badge/Rust-egui-c96235">
+  <img alt="MCP read only" src="https://img.shields.io/badge/MCP-read--only-198761">
+  <img alt="AI clients" src="https://img.shields.io/badge/Codex-Claude%20Desktop-7856ce">
 </p>
-
 <p align="center">
-  <img alt="Кандидат в релиз 10.6.2" src="https://img.shields.io/badge/RC-10.6.2-3454ff">
-  <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-1674d1">
-  <img alt="Rust и egui" src="https://img.shields.io/badge/Rust-egui-c96235">
-  <img alt="Языки интерфейса" src="https://img.shields.io/badge/UI-RU%20%7C%20EN-7856ce">
-  <img alt="Локальное хранение" src="https://img.shields.io/badge/данные-локально-198761">
+  <a href="#quick-start">Quick start</a> · <a href="#ask-your-roadmap">AI integration</a> · <a href="#your-first-map">Your first map</a> · <a href="#backups">Backups</a> · <a href="#build-from-source">Build</a> · <a href="https://github.com/nodtora/Arc/issues">Issues</a>
 </p>
-
 <p align="center">
-  <a href="#start">Быстрый старт</a> ·
-  <a href="#preview">Скриншот</a> ·
-  <a href="#map">Своя карта</a> ·
-  <a href="#backup">Резервная копия</a> ·
-  <a href="docs/MCP.md">MCP</a> ·
-  <a href="#build">Сборка</a>
-</p>
-
-<p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/Скачать%20Arc-3454ff?style=for-the-badge" alt="Скачать Arc"></a>
-  <a href="demo/Night-Radio.json"><img src="https://img.shields.io/badge/Демо--карта-343943?style=for-the-badge" alt="Открыть демо-карту"></a>
+  <a href="https://github.com/nodtora/Arc/releases"><img src="https://img.shields.io/badge/Download%20Arc-3454ff?style=for-the-badge" alt="Download Arc"></a>
+  <a href="demo/Night-Radio.json"><img src="https://img.shields.io/badge/Demo%20map-343943?style=for-the-badge" alt="Demo map"></a>
 </p>
 
 ---
 
-Сценарист ещё пишет финал демоверсии. Художнику уже можно рисовать окружение, а для записи реплик нужна утверждённая концовка. В Arc эту зависимость можно провести между двумя задачами, даже если в сценарии осталось ещё двадцать пунктов.
+Your writer is finishing the demo script. The artist can start on the environment today, but recording the final scene depends on one line of dialogue. In Arc, connect that line to the recording task. The rest of the script can stay in progress.
 
-- **«Сначала»** показывает, что держит запись реплик. В поле «Чего ждём?» впишите, кто согласует финал.
-- **«Связано»** позволяет соединить эскизы с описанием локации и вести обе задачи параллельно.
-- **«Что делать дальше»** собирает доступные задачи и блокеры. Нажмите на пункт, чтобы найти его на карте.
-- **Заметки и изображения** остаются рядом с этапом. Прикрепите эскиз уровня или запишите решение после плейтеста.
+**What’s next** shows available work alongside blockers. Select a task to find it on the canvas.
 
-Карты хранятся на вашем компьютере. Для совместной работы договоритесь, у кого основная копия, и передавайте снимок проекта через экспорт и импорт JSON. Изменения между компьютерами автоматически не синхронизируются.
+![Night Radio with two tasks ready to start and the recording blocked by studio confirmation](docs/next.png)
 
-<a id="preview"></a>
+## Quick start
 
-## Как найти следующий шаг
+1. Open [Releases](https://github.com/nodtora/Arc/releases) and expand **Assets**. Download **Arc-Windows-x64-10.6.2.zip** for the installer and demo, or **Arc-Setup-10.6.2.exe** for the installer alone.
+2. Extract the ZIP, run the installer and choose English on first launch. Arc runs on Windows 10 or 11 x64 with OpenGL 3.3. You can use it offline without Rust, an IDE or an AI account.
+3. Click the arrow beside **Export**, choose **Import from JSON** and open **Night-Radio.json**.
+4. Open **What’s next**. You can check the mic and draw the cover while you wait for the studio. Mark **Record the episode** complete in the demo and watch **Publish the episode** become available.
 
-В демо «Ночной эфир» студия ещё не подтвердила время записи. Выпуск пока нельзя опубликовать, зато уже можно проверить микрофон и нарисовать обложку.
+## Ask your roadmap
 
-![Панель «Что делать дальше» слева показывает доступные задачи и причины блокировок на карте из трёх этапов](docs/next.png)
+> What’s blocking the release? Which tasks can I pick up while I wait?
 
-<a id="start"></a>
+Click **MCP** and select **Codex** or **Claude Desktop**. Connect your client, restart it if needed, then copy the question into the chat and review it before sending. The assistant can follow dependencies back to the original blocker. In Night Radio, publishing depends on recording, and recording is waiting for studio confirmation.
 
-## Быстрый старт
+The MCP server is **read-only**. The client can read **every map in the connected file**, and your AI provider may process the content it retrieves. To try it with just the demo, follow the [isolated MCP setup](docs/MCP.md).
 
-**Windows 10 или 11 x64** · OpenGL 3.3 · Установка для текущего пользователя
+## Your first map
 
-В разделе [Releases](../../releases) выберите ZIP с установщиком и демо или отдельный EXE. Распакуйте ZIP и запустите `Arc-Setup-10.6.2.exe`. Для запуска Arc не нужны Rust и IDE.
+- Click **+** beside **Projects**. Add three stages on the canvas, then give each one a task.
+- Choose the arrow tool. Use **Related** for context or **Required** for a prerequisite. Select the prerequisite first, then the task that depends on it.
+- Add a note or reference image, set a deadline and record what a blocked task is waiting for. Check for **Saved** before closing.
 
-1. Выберите язык и завершите первую настройку. Откройте стрелку рядом с «Экспорт» → «Импортировать из JSON…». Выберите Night-Radio.json из ZIP или [скачайте карту](demo/Night-Radio.json).
-2. В «Ночном эфире» откройте «Что делать дальше». Нажмите «Проверить микрофон» в разделе «Можно начать». Arc покажет задачу на карте.
-3. Посмотрите на «Выложить выпуск». Связь «Сначала» требует завершить «Записать выпуск». Для записи нужно подтверждение студии. Связь «Связано» между подготовкой и записью позволяет проверять микрофон уже сейчас.
-4. В демо представьте, что студия подтвердила время и запись сделана. Отметьте «Записать выпуск» выполненной и проверьте, где теперь «Выложить выпуск».
+Arc stores maps locally. To share progress, export a JSON snapshot and have a teammate import it. Each copy evolves independently.
 
-<a id='map'></a>
+## Backups
 
-## Собственная карта
+Close Arc and copy the entire **Data** folder next to **Arc.exe**. The default location is `%LOCALAPPDATA%\Programs\Arc\Data`. Keep **media** with **maps.json**, **settings.json** and **maps.json.bak** if present.
 
-Нажмите плюс возле «Проекты» и задайте имя. Нажмите «+ Этап», укажите место на карте, введите название и сохраните. Повторите ещё дважды. В карточках нажмите «Добавить задачу». В панели инструментов выберите стрелку и режим «Сначала». Нажмите сначала задачу, которая должна завершиться первой, затем зависимую. Проверьте результат в «Что делать дальше». После правок дождитесь «Сохранено» внизу окна.
+Older installations may keep maps.json or maps.json.bak directly beside Arc.exe. Arc checks that location first. Back up those files, settings.json and the adjacent media folder separately if both locations exist.
 
-<a id='backup'></a>
+To restore, close Arc, keep the current folder as a fallback and return the backup to its original location. Reopen Arc and check tasks, links and images. The .bak file holds the previous map save. It needs the matching media folder.
 
-## Данные и резервная копия
+## Build from source
 
-Закройте Arc. По умолчанию скопируйте всю папку %LOCALAPPDATA%\Programs\Arc\Data на другой диск. При установке в другое место ищите Data рядом с Arc.exe. Если возле самого Arc.exe лежит maps.json или maps.json.bak, Arc использует эту старую папку в первую очередь. Тогда скопируйте оттуда maps.json, maps.json.bak при наличии, settings.json и всю папку media. Если присутствуют оба хранилища, сохраните их раздельно.
-
-Для восстановления закройте Arc, сохраните текущее хранилище отдельно и верните копию в исходное расположение с той же структурой. Проверьте задачи, связи и изображения. Файл maps.json.bak содержит предыдущее сохранение карт. При повреждении maps.json можно скопировать .bak под именем maps.json в отдельной копии хранилища. Изображения загружаются из media, настройки из settings.json. Импорт JSON добавляет проекты и служит для обмена.
-
-<a id='build'></a>
-
-## Сборка
-
-В Windows x64 установите Rust через rustup, MinGW-w64 с gcc и windres в PATH. Для сборки установщика нужен NSIS 3. В PowerShell из корня репозитория выполните
+On Windows x64, install rustup, MinGW-w64 with gcc and windres on PATH, and NSIS 3 for the installer. Run these commands in PowerShell from the repository root.
 
 ~~~powershell
 rustup toolchain install stable-x86_64-pc-windows-gnu --component rustfmt
@@ -94,8 +70,8 @@ cargo build --release --locked --target x86_64-pc-windows-gnu
 makensis /INPUTCHARSET UTF8 installer\Arc.nsi
 ~~~
 
-Программа и сервер находятся в target\x86_64-pc-windows-gnu\release. [Настройка MCP](docs/MCP.md) · [Уведомления о зависимостях](ThirdParty.txt)
+Find Arc.exe and arc-mcp.exe in `target\x86_64-pc-windows-gnu\release`. See [third-party notices](ThirdParty.txt).
 
-## Ошибки
+## Report a bug
 
-В [Issues](../../issues) укажите версию Windows и Arc, шаги, ожидаемый и фактический результат. Для воспроизведения используйте демо и снимок без личных данных.
+[Open an issue](https://github.com/nodtora/Arc/issues) with your Arc and Windows versions, steps to reproduce, expected behavior and actual result. Use the demo map to keep private project details out of screenshots.

@@ -1,11 +1,10 @@
-Arc 10.6.2 · Windows 10/11 x64
+Arc 10.6.2 | Windows x64
 
-Запустите Arc-Setup-10.6.2.exe. Для обновления закройте Arc и выберите прежнюю папку установки.
-Откройте меню со стрелкой рядом с «Экспорт» → «Импортировать из JSON…» и выберите Night-Radio.json.
-Нажмите «Что делать дальше». Проверить микрофон можно сразу. Для публикации нужна запись.
-Сохранение автоматическое. Перед обновлением скопируйте папку Data целиком, включая media.
-Подробности о прежних хранилищах и восстановлении есть в README.md.
+Run Arc-Setup-10.6.2.exe and choose English. For updates, close Arc, back up your entire Data folder including media and select your existing installation directory.
 
-Run Arc-Setup-10.6.2.exe. Close Arc before updating and select the existing installation folder.
-Use the arrow beside Export → Import from JSON → Night-Radio.json. Open What’s next.
-Back up the entire Data folder including media before updates.
+Open the arrow beside Export, choose Import from JSON and select Night-Radio.json from the release ZIP. Open What’s next to see what is ready and what is blocked.
+
+For read-only AI access, select MCP and connect Codex or Claude Desktop. The client can read every map in the connected file.
+
+Documentation and releases
+https://github.com/nodtora/Arc

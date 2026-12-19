@@ -1,7 +1,7 @@
-# Работа с исходниками Arc
+# Working on Arc
 
-Сначала изучите README и git status. Интерфейс egui находится в src/panels.rs, src/board.rs и src/forms.rs. Хранилище и сохранение находятся в src/main.rs и src/model.rs, зависимости в src/plan.rs, представление следующих действий в src/agenda.rs. Сервер в src/bin/arc-mcp.rs читает один переданный файл.
+Read README.md and inspect git status first. The egui interface lives in src/panels.rs, src/board.rs and src/forms.rs. See src/main.rs and src/model.rs for storage, src/plan.rs for dependencies, src/agenda.rs for next actions and src/bin/arc-mcp.rs for read-only access.
 
-Сохраняйте совместимость со старыми массивами проектов и неизвестными полями. У задач стабильные uid. Связи содержат два id этапов и стиль с hard, from_task и to_task. Мягкая связь не блокирует. Сохраняйте оба языка и темы.
+Preserve older project arrays, unknown fields and stable task UIDs. Edges store two stage IDs and a style with hard, from_task and to_task. Related edges never block work. Keep both UI languages and themes.
 
-Работайте с demo/Night-Radio.json в отдельной копии. Не меняйте пользовательские данные, настройки клиентов, разрешения MCP или лицензию без согласования. Не коммитьте Data, media, бэкапы, личные снимки и сборки. Запускайте cargo fmt --check, cargo test --release --locked и сборку из README. При изменениях хранения проверяйте повторное открытие и восстановление вместе с media. Не публикуйте релиз без разрешения владельца.
+Use a separate copy of demo/Night-Radio.json. Ask before changing user data, client settings, MCP permissions or licensing. Keep personal screenshots, Data, media, backups and builds out of Git. Run cargo fmt --check, cargo test --release --locked and the README build. Verify reopening and recovery with media after storage changes. Obtain owner approval before public release.
