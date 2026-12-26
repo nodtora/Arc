@@ -336,8 +336,8 @@ fn task_dependencies() {
     });
     plan::normalize(&mut p, true);
     let mut s = Style {
-        from_task: "t-1".into(),
-        to_task: "t-2".into(),
+        from_task: p.nodes[0].tasks[0].uid.clone(),
+        to_task: p.nodes[0].tasks[1].uid.clone(),
         ..Default::default()
     };
     p.connect(1, 1, &s);
@@ -649,4 +649,95 @@ fn public_demo_next_step() {
     assert_eq!(project.nodes.len(), 3);
     assert_eq!(project.edges.len(), 2);
     assert_eq!(plan::blockers(project).len(), 1);
+}
+
+#[test]
+fn legacy_ids_survive_unrelated_insertion() {
+    let mut p = Project {
+        nodes: vec![Node {
+            id: 3,
+            tasks: vec![task("A"), task("B")],
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut first = p.clone();
+    plan::normalize(&mut first, true);
+    p.nodes[0].tasks.insert(0, task("new"));
+    plan::normalize(&mut p, true);
+    assert_eq!(p.nodes[0].tasks[2].uid, first.nodes[0].tasks[1].uid);
+    assert_eq!(
+        parse(&serde_json::to_vec(&[&p]).unwrap()).unwrap()[0].nodes[0].tasks[2].uid,
+        p.nodes[0].tasks[2].uid
+    );
+}
+#[test]
+fn dangling_required_source_is_never_ready() {
+    let p=parse(br#"[{"nodes":[{"id":1,"tasks":[{"uid":"b","text":"B"}]}],"edges":[[99,1,{"hard":true}]]}]"#).unwrap();
+    assert_eq!(plan::next(&p[0])[0].3, 3);
+    assert!(plan::causes(&p[0])["b"][0].unknown);
+}
+
+#[test]
+fn keep_broken_link_until_explicit_repair() {
+    let mut p=parse(br#"[{"nodes":[{"id":1,"tasks":[{"uid":"b","text":"B"}]}],"edges":[[1,1,{"hard":true,"from_task":"missing","to_task":"b"}]]}]"#).unwrap().remove(0);
+    let old = p.clone();
+    plan::normalize_after(&mut p, false, Some(&old));
+    assert_eq!(p.edges, old.edges);
+    assert_eq!(plan::next(&p)[0].3, 3);
+}
+
+#[test]
+fn inherited_decision_keeps_parent_uid() {
+    let p=parse(br#"[{"nodes":[{"id":1,"tasks":[{"uid":"a","text":"A","status":"decision","children":[{"uid":"b","text":"B"}]}]}]}]"#).unwrap().remove(0);
+    assert_eq!(plan::causes(&p)["b"][0].uid.as_deref(), Some("a"));
+}
+
+#[test]
+fn profile_backup_with_media() {
+    let mut r = Run::new();
+    r.app
+        .picture(image::load_from_memory(include_bytes!("../icon.png")).unwrap());
+    r.click(pos2(400., 240.));
+    let mut space = Workspace::default();
+    space.sections.push(Section {
+        title: "Цель".into(),
+        text: "Demo".into(),
+        ..Default::default()
+    });
+    space.profiles.push(Profile {
+        name: "QA".into(),
+        sections: vec![0],
+        ..Default::default()
+    });
+    r.app.open(Edit::Context(space.clone(), false));
+    r.frame(vec![]);
+    r.app.open(Edit::Context(space.clone(), true));
+    r.frame(vec![]);
+    r.app.pm().arc_context = space;
+    r.app.pm().nodes[0].tasks.push(Task {
+        arc_tags: "Код, QA".into(),
+        ..task("Check")
+    });
+    r.app.commit();
+    let dir = r.app.root.clone();
+    let maps = dir.join("maps.json");
+    let original = fs::read(&maps).unwrap();
+    let saved = parse(&original).unwrap();
+    assert!(matches(&saved[0].nodes[0], "#код"));
+    assert_eq!(saved[0].arc_context.profiles[0].sections, [0]);
+    r.app.pm().arc_context.remove_section(0);
+    r.app.commit();
+    fs::copy(dir.join("maps.json.bak"), &maps).unwrap();
+    let restored = parse(&fs::read(&maps).unwrap()).unwrap();
+    assert_eq!(restored[0].arc_context.sections[0].text, "Demo");
+    assert!(matches(&restored[0].nodes[0], "#qa"));
+    let out = dir.join("restored.json");
+    export(&dir, restored, &out).unwrap();
+    assert!(!parse(&fs::read(out).unwrap()).unwrap()[0]
+        .nodes
+        .last()
+        .unwrap()
+        .image
+        .is_empty());
 }

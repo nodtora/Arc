@@ -18,6 +18,7 @@ use model::Style;
 use model::*;
 mod board;
 mod connect;
+mod metrics;
 mod routing;
 mod window;
 use board::*;
@@ -218,6 +219,7 @@ fn start() -> Result<(), String> {
 }
 type Snap = (Vec<Project>, usize);
 enum Edit {
+    Context(Workspace, bool),
     Project(Option<usize>, String),
     Card(Option<usize>, Node),
     Inline(usize, PathT, bool, Task, Pos2),
@@ -360,7 +362,12 @@ impl App {
         self.notice = Some(text.to_owned())
     }
     fn commit(&mut self) {
-        plan::normalize(&mut self.data[self.idx], false);
+        let previous = self
+            .prev
+            .0
+            .iter()
+            .find(|p| p.name == self.data[self.idx].name);
+        plan::normalize_after(&mut self.data[self.idx], false, previous);
         if let Some(old) = self.prev.0.iter().find(|p| p.name == self.p().name) {
             if let Some(reason) = plan::check_change(old, self.p()) {
                 self.data = self.prev.0.clone();

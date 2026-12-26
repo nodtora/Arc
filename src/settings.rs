@@ -79,32 +79,43 @@ impl Settings {
         let c = Color32::from_rgb;
         let [r, g, b] = self.accent;
         let solid = c(r, g, b);
-        let lum = (0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32) / 255.;
-        let ink = if lum > 0.54 {
-            c(13, 17, 14)
+        let luminance = |v: Color32| {
+            let channel = |x: u8| {
+                let a = x as f32 / 255.;
+                if a <= 0.04045 {
+                    a / 12.92
+                } else {
+                    ((a + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * channel(v.r()) + 0.7152 * channel(v.g()) + 0.0722 * channel(v.b())
+        };
+        let lum = luminance(solid);
+        let ink = if lum > 0.18 {
+            Color32::BLACK
         } else {
             Color32::WHITE
         };
         let (bg, panel, card, border, fg, dim, green, gold, red) = if self.light {
             (
-                c(240, 239, 228),
-                c(245, 244, 235),
-                c(255, 254, 248),
-                c(211, 211, 201),
-                c(31, 32, 31),
-                c(92, 94, 90),
-                c(0, 120, 87),
+                c(244, 243, 237),
+                c(249, 248, 243),
+                c(255, 255, 252),
+                c(220, 220, 212),
+                c(32, 34, 39),
+                c(90, 94, 99),
+                c(5, 112, 82),
                 c(154, 88, 0),
                 c(181, 42, 59),
             )
         } else {
             (
-                c(17, 17, 17),
-                c(23, 24, 27),
-                c(31, 33, 39),
-                c(54, 59, 74),
+                c(17, 18, 20),
+                c(24, 25, 28),
+                c(33, 35, 40),
+                c(57, 60, 67),
                 c(238, 241, 248),
-                c(158, 166, 184),
+                c(174, 178, 189),
                 c(99, 215, 171),
                 c(255, 198, 122),
                 c(255, 137, 158),
@@ -114,13 +125,18 @@ impl Settings {
             let v = |x: u8, y: u8| (x as f32 * (1. - t) + y as f32 * t) as u8;
             c(v(a.r(), b.r()), v(a.g(), b.g()), v(a.b(), b.b()))
         };
-        let acc = if self.light && lum > 0.46 {
-            mix(solid, fg, 0.59)
-        } else if !self.light && lum < 0.58 {
-            mix(solid, fg, 0.46)
-        } else {
-            solid
-        };
+        let on = mix(panel, solid, if self.light { 0.085 } else { 0.20 });
+        let mut acc = solid;
+        for i in 1..=16 {
+            let f = luminance(acc);
+            if [bg, on, card, panel].iter().all(|&b| {
+                let l = luminance(b);
+                (f.max(l) + 0.05) / (f.min(l) + 0.05) >= 4.5
+            }) {
+                break;
+            }
+            acc = mix(solid, fg, i as f32 / 16.);
+        }
         Palette {
             bg,
             panel,
@@ -134,7 +150,7 @@ impl Settings {
             green,
             gold,
             red,
-            on: mix(panel, solid, 0.15),
+            on,
         }
     }
 }
@@ -163,12 +179,16 @@ impl App {
             &mut v.widgets.hovered,
             &mut v.widgets.active,
         ] {
-            w.corner_radius = 7.into();
+            w.corner_radius = 8.into();
             w.bg_stroke = Stroke::NONE;
             w.bg_fill = p.on;
             w.weak_bg_fill = p.on;
         }
-        v.widgets.inactive.weak_bg_fill = p.border;
+        v.widgets.inactive.weak_bg_fill = p.panel;
+        v.widgets.inactive.bg_stroke = v.window_stroke;
+        v.window_shadow.color = Color32::from_black_alpha(if self.prefs.light { 30 } else { 0 });
+        v.window_shadow.blur = 16;
+        v.window_shadow.offset = [0, 4];
         v.widgets.inactive.bg_fill = p.card;
         ctx.set_visuals(v);
         ctx.send_viewport_cmd(ViewportCommand::Title(

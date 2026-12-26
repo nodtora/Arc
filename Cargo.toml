@@ -1,6 +1,6 @@
 [package]
 name="Arc"
-version="10.6.2"
+version="10.9.1"
 edition="2021"
 [dependencies]
 eframe={version="0.31.1",default-features=false,features=["glow","default_fonts"]}

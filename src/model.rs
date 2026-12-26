@@ -7,6 +7,8 @@ type Extra = BTreeMap<String, serde_json::Value>;
 pub struct Task {
     pub text: String,
     pub uid: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub arc_tags: String,
     pub status: String,
     pub waiting: String,
     pub note: String,
@@ -51,6 +53,8 @@ pub struct Project {
     pub name: String,
     pub nodes: Vec<Node>,
     pub edges: Vec<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Workspace::empty")]
+    pub arc_context: Workspace,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -130,6 +134,8 @@ pub fn search(ts: &[Task], q: &str) -> bool {
         [&t.text, &t.note, &t.waiting]
             .iter()
             .any(|a| a.to_lowercase().contains(q))
+            || q.strip_prefix('#')
+                .is_some_and(|tag| labels(&t.arc_tags).iter().any(|v| v == tag))
             || search(&t.children, q)
     })
 }
@@ -311,7 +317,18 @@ impl Node {
 }
 impl Project {
     pub fn id(&self) -> u64 {
-        self.nodes.iter().map(|n| n.id).max().unwrap_or(0) + 1
+        self.nodes
+            .iter()
+            .map(|n| n.id)
+            .chain(
+                self.arc_context
+                    .profiles
+                    .iter()
+                    .flat_map(|r| r.stages.iter().copied()),
+            )
+            .max()
+            .unwrap_or(0)
+            + 1
     }
     pub fn active(&self) -> usize {
         self.nodes
@@ -371,5 +388,69 @@ mod tests {
         assert_eq!(p.edges.len(), 1);
         p.delete(0);
         assert!(p.edges.is_empty())
+    }
+}
+
+pub fn labels(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for t in raw
+        .split([',', ';'])
+        .map(|s| s.trim().trim_start_matches('#').trim().to_lowercase())
+    {
+        if !t.is_empty() && !out.contains(&t) {
+            out.push(t)
+        }
+    }
+    out
+}
+#[derive(Default, Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Workspace {
+    pub sections: Vec<Section>,
+    pub profiles: Vec<Profile>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+#[derive(Default, Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Section {
+    pub title: String,
+    pub text: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+#[derive(Default, Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Profile {
+    pub name: String,
+    pub tags: String,
+    pub stages: Vec<u64>,
+    pub sections: Vec<usize>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+impl Workspace {
+    fn empty(&self) -> bool {
+        self.sections.is_empty() && self.profiles.is_empty() && self.extra.is_empty()
+    }
+    pub fn remove_section(&mut self, i: usize) {
+        self.sections.remove(i);
+        for p in &mut self.profiles {
+            p.sections.retain(|v| *v != i);
+            for v in &mut p.sections {
+                if *v > i {
+                    *v -= 1
+                }
+            }
+        }
+    }
+    pub fn valid(&self) -> bool {
+        fn unique<'a>(xs: impl Iterator<Item = &'a String>) -> bool {
+            let mut names = std::collections::HashSet::new();
+            xs.map(|s| s.trim().to_lowercase())
+                .all(|s| !s.is_empty() && names.insert(s))
+        }
+        unique(self.sections.iter().map(|s| &s.title))
+            && unique(self.profiles.iter().map(|p| &p.name))
     }
 }

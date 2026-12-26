@@ -159,7 +159,7 @@ impl App {
             );
         let inline = matches!(edit, Edit::Inline(..));
         if let Edit::Inline(_, _, _, _, pos) = &edit {
-            win = win.fixed_pos(*pos).fixed_size([354., 245.])
+            win = win.fixed_pos(*pos).fixed_size([354., 278.])
         } else {
             win = win.anchor(Align2::CENTER_CENTER, Vec2::ZERO).fixed_size([
                 if matches!(edit, Edit::Project(..)) {
@@ -178,6 +178,10 @@ impl App {
             ui.memory_mut(|m| m.set_modal_layer(layer));
             let enter = ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift);
             match &mut edit {
+                Edit::Context(space, profiles) => {
+                    workspace_editor(ui, space, profiles, self.p());
+                    invalid = !space.valid();
+                }
                 Edit::Project(i, name) => {
                     ui.heading(if i.is_some() {
                         tr("Название проекта", "Project name")
@@ -298,9 +302,16 @@ impl App {
                 }
                 if invalid {
                     ui.label(
-                        RichText::new(tr("Проверьте название и дату", "Check the title and date"))
-                            .small()
-                            .color(palette().red),
+                        RichText::new(if matches!(edit, Edit::Context(..)) {
+                            tr(
+                                "Нужны уникальные непустые названия",
+                                "Use unique, nonempty names",
+                            )
+                        } else {
+                            tr("Проверьте название и дату", "Check the title and date")
+                        })
+                        .small()
+                        .color(palette().red),
                     );
                 }
             });
@@ -325,6 +336,15 @@ impl App {
         }
         let mut grow = None;
         match edit {
+            Edit::Context(mut space, _) => {
+                for r in &mut space.profiles {
+                    r.name = r.name.trim().to_owned()
+                }
+                for s in &mut space.sections {
+                    s.title = s.title.trim().to_owned()
+                }
+                self.pm().arc_context = space
+            }
             Edit::Project(i, name) => {
                 let name = name.trim().to_owned();
                 if let Some(i) = i {
@@ -393,5 +413,133 @@ impl App {
         }
         self.commit();
         ctx.request_repaint()
+    }
+}
+
+fn toggle<T: PartialEq + Copy>(ui: &mut Ui, items: &mut Vec<T>, id: T, title: &str) {
+    let mut checked = items.contains(&id);
+    if ui.checkbox(&mut checked, title).changed() {
+        if checked {
+            items.push(id)
+        } else {
+            items.retain(|v| *v != id)
+        }
+    }
+}
+fn workspace_editor(ui: &mut Ui, w: &mut Workspace, roles: &mut bool, p: &Project) {
+    ui.heading(tr("Контекст проекта", "Project Context"));
+    ui.horizontal(|ui| {
+        ui.selectable_value(roles, false, tr("Разделы", "Sections"));
+        ui.selectable_value(roles, true, tr("Профили агентов", "Agent profiles"));
+    });
+    ui.small(tr("MCP видит все разделы. Не добавляйте секреты. Профиль фильтрует задачи, но не ограничивает доступ.","MCP can read all sections. Keep secrets out. Profiles filter tasks without restricting access."));
+    let mut remove = None;
+    if *roles {
+        ui.small(tr("Задачи с любым указанным тегом или из выбранных этапов. Без фильтров — все задачи. Добавьте теги при правке задачи.","Matches any tag or checked stage. Empty filters include all tasks. Assign tags when editing a task."));
+        if ui.button(tr("+ Профиль", "+ Profile")).clicked() {
+            w.profiles.push(Profile::default())
+        }
+    } else {
+        ui.small(tr("Храните здесь цели, стек, ограничения и решения. Для правил работы укажите путь к AGENTS.md или CLAUDE.md.","Keep goals, stack, constraints and decisions here. Reference AGENTS.md or CLAUDE.md for working rules."));
+        if ui.button(tr("+ Раздел", "+ Section")).clicked() {
+            w.sections.push(Section::default())
+        }
+    }
+    ScrollArea::vertical()
+        .id_salt(("context", *roles))
+        .max_height((ui.ctx().screen_rect().height() * 0.8 - 235.).max(96.))
+        .show(ui, |ui| {
+            if *roles {
+                for (i, r) in w.profiles.iter_mut().enumerate() {
+                    ui.push_id(i, |ui| {
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            ui.add(
+                                TextEdit::singleline(&mut r.name)
+                                    .hint_text(tr("Название профиля", "Profile name"))
+                                    .desired_width(330.),
+                            );
+                            if confirm_remove(ui, tr("Удалить профиль?", "Remove profile?"))
+                            {
+                                remove = Some(i)
+                            }
+                        });
+                        ui.add(
+                            TextEdit::singleline(&mut r.tags)
+                                .hint_text(tr("Теги через запятую", "Comma-separated tags"))
+                                .desired_width(440.),
+                        );
+                        CollapsingHeader::new(format!(
+                            "{} · {}",
+                            tr("Этапы", "Stages"),
+                            r.stages.len()
+                        ))
+                        .id_salt("profile-stages")
+                        .show(ui, |ui| {
+                            for n in p.nodes.iter().filter(|n| n.stage()) {
+                                ui.push_id(n.id, |ui| toggle(ui, &mut r.stages, n.id, &n.name));
+                            }
+                            let missing: Vec<_> = r
+                                .stages
+                                .iter()
+                                .copied()
+                                .filter(|id| !p.nodes.iter().any(|n| n.stage() && n.id == *id))
+                                .collect();
+                            for id in missing {
+                                toggle(
+                                    ui,
+                                    &mut r.stages,
+                                    id,
+                                    &format!("{} #{id}", tr("Удалённый этап", "Missing stage")),
+                                )
+                            }
+                        });
+                        ui.label(tr("Разделы контекста", "Context sections"));
+                        ui.horizontal_wrapped(|ui| {
+                            for (j, s) in w.sections.iter().enumerate() {
+                                toggle(ui, &mut r.sections, j, &s.title)
+                            }
+                        });
+                    });
+                }
+            } else {
+                for (i, s) in w.sections.iter_mut().enumerate() {
+                    ui.push_id(i, |ui| {
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            ui.add(
+                                TextEdit::singleline(&mut s.title)
+                                    .hint_text(tr("Название раздела", "Section title"))
+                                    .desired_width(380.),
+                            );
+                            if confirm_remove(
+                                ui,
+                                tr(
+                                    "Удалить раздел из проекта и всех профилей?",
+                                    "Remove section from project and profiles?",
+                                ),
+                            ) {
+                                remove = Some(i)
+                            }
+                        });
+                        ui.add(
+                            TextEdit::multiline(&mut s.text)
+                                .desired_rows(4)
+                                .desired_width(f32::INFINITY)
+                                .hint_text(tr(
+                                    "Требования, решения или ссылки на файлы",
+                                    "Requirements, decisions or file references",
+                                )),
+                        );
+                    });
+                }
+            }
+        });
+    if let Some(i) = remove {
+        if *roles {
+            w.profiles.remove(i);
+        } else {
+            w.remove_section(i)
+        }
     }
 }

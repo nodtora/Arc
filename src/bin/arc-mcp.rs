@@ -13,29 +13,13 @@ mod model;
 use model::*;
 #[path = "../plan.rs"]
 mod plan;
-const TOOLS: [(&str, &str, &[&str]); 5] = [
-    ("list_maps", "Карты в Arc", &[]),
-    ("open_map", "Этапы, задачи и связи карты", &["map"]),
-    ("find_task", "Поиск по тексту и заметкам", &["map", "query"]),
-    (
-        "get_task",
-        "Подробности задачи и зависимости",
-        &["map", "uid"],
-    ),
-    ("next_actions", "Решения и очередность работы", &["map"]),
-];
-fn schema() -> V {
-    V::Array(TOOLS.iter().map(|(name,desc,keys)|{
-let mut props=json!({});for k in *keys{props[*k]=json!({"type":"string","minLength":1})}
-json!({"name":name,"description":desc,"annotations":{"readOnlyHint":true},"inputSchema":{"type":"object","properties":props,"required":keys,"additionalProperties":false}})}).collect())
-}
-fn call(path: &Path, name: &str, a: V) -> Result<V, String> {
-    let keys = TOOLS.iter().find(|t| t.0 == name).ok_or("Unknown tool")?.2;
-    if a.as_object().map(|v| v.len()) != Some(keys.len())
-        || keys.iter().any(|k| a[*k].as_str().unwrap_or("").is_empty())
-    {
-        return Err("Invalid arguments".into());
-    }
+#[path = "../query.rs"]
+mod query;
+use query::schema;
+#[path = "../metrics.rs"]
+mod metrics;
+fn call(path: &Path, name: &str, a: V, saved: &mut usize) -> Result<V, String> {
+    let selective = query::validate(name, &a)?;
     let maps = parse(&fs::read(path).map_err(|e| e.to_string())?)?;
     if name == "list_maps" {
         return Ok(json!(maps
@@ -47,6 +31,11 @@ fn call(path: &Path, name: &str, a: V) -> Result<V, String> {
     let p = iter.next().ok_or("Карта не найдена")?;
     if iter.next().is_some() {
         return Err("Имя карты неоднозначно".into());
+    }
+    if selective {
+        let (reply, n) = query::read(p, name, &a)?;
+        *saved = n;
+        return Ok(reply);
     }
     if name == "next_actions" {
         return Ok(json!(plan::next(p).into_iter().map(|(i,_,t,g,r)|json!({"stage":p.nodes[i].name,"uid":t.uid,"text":t.text,"group":(["decision","ready","active","blocked"][g]),"reason":r})).collect::<Vec<_>>()));
@@ -93,6 +82,7 @@ fn main() {
         return;
     };
     let path = Path::new(&file);
+    let mut meter = metrics::Meter::new(path);
     for line in io::stdin().lock().lines().map_while(Result::ok) {
         let Ok(req) = serde_json::from_str::<V>(&line) else {
             continue;
@@ -111,12 +101,17 @@ fn main() {
             "ping" => json!({}),
             "tools/list" => json!({"tools":schema()}),
             "tools/call" => {
+                let mut saved = 0;
                 let r = call(
                     path,
                     a["name"].as_str().unwrap_or(""),
                     a.get("arguments").cloned().unwrap_or(json!({})),
+                    &mut saved,
                 );
-                json!({"isError":r.is_err(),"content":[{"type":"text","text":r.map(|v|v.to_string()).unwrap_or_else(|e|e)}]})
+                let error = r.is_err();
+                let text = r.map(|v| v.to_string()).unwrap_or_else(|e| e);
+                meter.record(text.len(), saved, error);
+                json!({"isError":error,"content":[{"type":"text","text":text}]})
             }
             _ => {
                 resp["error"] = json!({"code":-32601,"message":"Method not found"});

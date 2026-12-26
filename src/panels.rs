@@ -85,13 +85,13 @@ fn pill() -> Frame {
         .fill(palette().card)
         .stroke(Stroke::new(1.0_f32, palette().border))
         .shadow(Shadow {
-            offset: [0, 5],
-            blur: 18,
+            offset: [0, 2],
+            blur: 10,
             spread: 0,
-            color: Color32::from_black_alpha(85),
+            color: Color32::from_black_alpha(if palette().bg.r() > 128 { 26 } else { 0 }),
         })
-        .corner_radius(16)
-        .inner_margin(5)
+        .corner_radius(12)
+        .inner_margin(4)
 }
 fn boxui(ctx: &Context, key: &str, pos: Pos2, f: impl FnOnce(&mut Ui)) {
     Area::new(Id::new(key))
@@ -125,10 +125,10 @@ impl App {
         SidePanel::left("side")
             .exact_width(252.)
             .resizable(false)
-            .frame(Frame::new().fill(palette().panel).inner_margin(14))
+            .frame(Frame::new().fill(palette().panel).inner_margin(16))
             .show(ctx, |ui| {
                 let full = ui.max_rect();
-                let (head, _) = ui.allocate_exact_size(vec2(full.width(), 33.), Sense::hover());
+                let (head, _) = ui.allocate_exact_size(vec2(full.width(), 32.), Sense::hover());
                 let mark = self.logo.get_or_insert_with(|| {
                     let src = image::load_from_memory(include_bytes!("../icon.png"))
                         .unwrap()
@@ -141,23 +141,27 @@ impl App {
                 });
                 ui.painter().image(
                     mark.id(),
-                    Rect::from_center_size(head.left_center() + vec2(18., 0.), Vec2::splat(33.)),
+                    Rect::from_center_size(head.left_center() + vec2(18., 0.), Vec2::splat(32.)),
                     Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
                     Color32::WHITE,
                 );
                 let mcp =
-                    Rect::from_center_size(head.left_center() + vec2(88., 0.), vec2(68., 30.));
+                    Rect::from_center_size(head.left_center() + vec2(88., 0.), vec2(68., 32.));
                 let res = ui
                     .interact(mcp, ui.id().with("connect"), Sense::click())
                     .on_hover_text(tr("Подключить Codex или Claude", "Connect Codex or Claude"));
                 let pal = palette();
                 ui.painter()
-                    .rect_filled(mcp, 9, if res.hovered() { pal.border } else { pal.on });
-                center(ui.painter(), mcp.center(), "MCP", 13., pal.acc);
+                    .rect_filled(mcp, 8, if res.hovered() { pal.on } else { pal.card });
+                center(ui.painter(), mcp.center(), "MCP", 13., pal.fg);
                 if res.clicked() {
                     self.file_menu = None;
                     self.mode(1);
-                    self.connection = Some(connect::Connection::new(self.root.clone()))
+                    let focus = plan::index(self.p())
+                        .into_iter()
+                        .find(|(_, _, t)| t.uid == self.spotlight)
+                        .map(|(_, _, t)| (t.uid.clone(), t.text.clone()));
+                    self.connection = Some(connect::Connection::new(self.root.clone(), focus))
                 }
                 let settings =
                     Rect::from_center_size(head.right_center() - vec2(54., 0.), Vec2::splat(30.));
@@ -175,7 +179,7 @@ impl App {
                 {
                     self.side = false
                 }
-                ui.add_space(11.);
+                ui.add_space(12.);
                 let search = Frame::new()
                     .fill(palette().bg)
                     .corner_radius(9)
@@ -183,8 +187,8 @@ impl App {
                     .inner_margin(Margin {
                         left: 36,
                         right: 10,
-                        top: 9,
-                        bottom: 9,
+                        top: 8,
+                        bottom: 8,
                     })
                     .show(ui, |ui| {
                         let field = ui.add(
@@ -208,16 +212,26 @@ impl App {
                     palette().dim,
                 );
                 if self.query.is_empty() && !search.inner {
+                    rect(
+                        ui.painter(),
+                        Rect::from_center_size(
+                            search.response.rect.right_center() - vec2(28., 0.),
+                            vec2(40., 20.),
+                        ),
+                        5.,
+                        palette().panel,
+                        palette().border,
+                    );
                     ui.painter().text(
-                        search.response.rect.right_center() - vec2(10., 0.),
-                        Align2::RIGHT_CENTER,
+                        search.response.rect.right_center() - vec2(28., 0.),
+                        Align2::CENTER_CENTER,
                         "Ctrl K",
                         FontId::proportional(11.),
                         palette().dim,
                     );
                 }
-                ui.add_space(14.);
-                let (section, _) = ui.allocate_exact_size(vec2(full.width(), 27.), Sense::hover());
+                ui.add_space(16.);
+                let (section, _) = ui.allocate_exact_size(vec2(full.width(), 28.), Sense::hover());
                 label(
                     ui.painter(),
                     section.left_center() + vec2(5., 0.),
@@ -268,7 +282,7 @@ impl App {
                                 continue;
                             }
                             let (r, res) = ui.allocate_exact_size(
-                                vec2(ui.available_width(), 39.),
+                                vec2(ui.available_width(), 36.),
                                 Sense::click(),
                             );
                             if self.idx == i || res.hovered() {
@@ -285,7 +299,7 @@ impl App {
                             let c = r.left_center();
                             glyph(
                                 ui.painter(),
-                                c + vec2(19., 0.),
+                                c + vec2(18., 0.),
                                 "folder",
                                 if self.idx == i {
                                     palette().acc
@@ -293,10 +307,11 @@ impl App {
                                     palette().dim
                                 },
                             );
-                            label(
+                            nav_label(
+                                r.width() - 84.,
                                 ui.painter(),
-                                c + vec2(37., 0.),
-                                &short(&p.name, 17),
+                                c + vec2(36., 0.),
+                                &p.name,
                                 14.,
                                 if self.idx == i {
                                     palette().acc
@@ -305,7 +320,7 @@ impl App {
                                 },
                             );
                             ui.painter().text(
-                                r.right_center() - vec2(7., 0.),
+                                r.right_center() - vec2(8., 0.),
                                 Align2::RIGHT_CENTER,
                                 format!("{}%", percent(progress(p))),
                                 FontId::proportional(12.),
@@ -324,21 +339,21 @@ impl App {
                 if let Some(i) = choice {
                     self.select(i)
                 }
-                ui.add_space(9.);
+                ui.add_space(8.);
                 ui.separator();
-                ui.add_space(7.);
+                ui.add_space(8.);
                 for (next, k, title) in [
                     (false, "route", tr("Этапы карты", "Stages")),
                     (true, "next", tr("Что делать дальше", "What’s next")),
                 ] {
-                    let r = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 35.));
+                    let r = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 36.));
                     let active = next == self.next_view;
                     if control(ui, r, k, title, if active { 1 } else { 0 }).clicked() {
                         self.next_view = next
                     }
                     if !next {
                         ui.painter().text(
-                            r.right_center() - vec2(13., 0.),
+                            r.right_center() - vec2(8., 0.),
                             Align2::RIGHT_CENTER,
                             self.p()
                                 .nodes
@@ -356,7 +371,7 @@ impl App {
                     return;
                 }
                 if self.p().nodes.is_empty() {
-                    ui.add_space(9.);
+                    ui.add_space(8.);
                     let r = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 36.));
                     if control(ui, r, "plus", tr("Добавить этап", "Add stage"), 0).clicked()
                     {
@@ -422,7 +437,7 @@ impl App {
                                 continue;
                             }
                             let (r, res) = ui.allocate_exact_size(
-                                vec2(ui.available_width(), 31.),
+                                vec2(ui.available_width(), 32.),
                                 Sense::click(),
                             );
                             if n.stage()
@@ -447,20 +462,21 @@ impl App {
                             }
                             let c = r.left_center();
                             if v[1] > 0 {
-                                ring(ui.painter(), c + vec2(12., 0.), 7., v)
+                                ring(ui.painter(), c + vec2(18., 0.), 7., v)
                             } else {
-                                icon(ui.painter(), c + vec2(12., 0.), 6, palette().dim)
+                                icon(ui.painter(), c + vec2(18., 0.), 6, palette().dim)
                             }
-                            label(
+                            nav_label(
+                                r.width() - 84.,
                                 ui.painter(),
-                                c + vec2(27., 0.),
-                                &short(&n.name, 19),
+                                c + vec2(36., 0.),
+                                &n.name,
                                 13.,
                                 palette().fg,
                             );
                             if v[1] > 0 {
                                 ui.painter().text(
-                                    r.right_center() - vec2(6., 0.),
+                                    r.right_center() - vec2(8., 0.),
                                     Align2::RIGHT_CENTER,
                                     format!("{}/{}", v[0], v[1]),
                                     FontId::proportional(12.),
@@ -483,7 +499,7 @@ impl App {
         let s = progress(self.p());
 
         TopBottomPanel::top("head")
-            .exact_height(54.)
+            .exact_height(56.)
             .frame(
                 Frame::new()
                     .fill(palette().panel)
@@ -507,11 +523,11 @@ impl App {
                     }
                     x += 45.;
                 }
-                let plus = Rect::from_min_size(r.right_top() - vec2(243., 0.), vec2(96., 34.));
+                let plus = Rect::from_min_size(r.right_top() - vec2(243., 0.), vec2(96., 36.));
                 if control(ui, plus, "plus", tr("Этап", "Stage"), 2).clicked() {
                     self.mode(11)
                 }
-                let export = Rect::from_min_size(plus.min - vec2(151., 0.), vec2(140., 34.));
+                let export = Rect::from_min_size(plus.min - vec2(148., 0.), vec2(140., 36.));
                 let (main, arrow) = split(
                     ui,
                     export,
@@ -553,7 +569,31 @@ impl App {
                     );
                     x += 97.;
                 }
-                let width = (export.left() - x - 55.).min(500.).max(60.);
+                let compact = export.left() - x < 260.;
+                let button = Rect::from_min_size(
+                    export.min - vec2(if compact { 40. } else { 120. }, 0.),
+                    vec2(if compact { 34. } else { 112. }, 36.),
+                );
+                if control(
+                    ui,
+                    button,
+                    "context",
+                    if compact {
+                        ""
+                    } else {
+                        tr("Контекст", "Context")
+                    },
+                    1,
+                )
+                .on_hover_text(tr(
+                    "Контекст проекта и профили агентов",
+                    "Project context and agent profiles",
+                ))
+                .clicked()
+                {
+                    self.open(Edit::Context(self.p().arc_context.clone(), false))
+                }
+                let width = (button.left() - x - 55.).min(500.).max(60.);
                 let mut job = eframe::egui::text::LayoutJob::simple_singleline(
                     self.p().name.clone(),
                     FontId::proportional(17.),
@@ -581,7 +621,7 @@ impl App {
                 }
                 let edit =
                     Rect::from_center_size(pos2(x + size.x + 23., r.center().y), Vec2::splat(30.));
-                window::caption(ui, r, edit.right() + 3., export.left() - 4.);
+                window::caption(ui, r, edit.right() + 3., button.left() - 4.);
                 if control(ui, edit, "pen", "", 0)
                     .on_hover_text(tr("Переименовать проект", "Rename project"))
                     .clicked()
@@ -1072,11 +1112,19 @@ impl App {
             return;
         }
         if self.connection.is_some() {
+            let profiles: Vec<_> = self
+                .p()
+                .arc_context
+                .profiles
+                .iter()
+                .map(|pr| pr.name.clone())
+                .collect();
             let name = self.p().name.clone();
             if self.connection.as_mut().unwrap().show(
                 ctx,
                 &self.root,
                 &name,
+                &profiles,
                 !self.warning.is_empty(),
             ) {
                 self.connection = None
@@ -1277,4 +1325,17 @@ impl App {
             }
         }
     }
+}
+
+fn nav_label(width: f32, p: &Painter, pt: Pos2, text: &str, size: f32, color: Color32) {
+    let mut job = eframe::egui::text::LayoutJob::simple_singleline(
+        text.to_owned(),
+        FontId::proportional(size),
+        color,
+    );
+    job.wrap.max_width = width.max(1.);
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let g = p.layout_job(job);
+    p.galley(pt - vec2(0., g.size().y / 2.), g, color);
 }

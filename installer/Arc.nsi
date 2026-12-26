@@ -1,10 +1,10 @@
 ﻿; Установщик Arc (NSIS 3, Unicode). Сборка: makensis Arc.nsi
-; Параметры: -DARC_EXE=путь\к\Arc.exe  -DVERSION=10.6.2  -DOUT=имя.exe
+; Параметры: -DARC_EXE=путь\к\Arc.exe  -DVERSION=10.9.1  -DOUT=имя.exe
 Unicode true
 
 !define APP "Arc"
 !ifndef VERSION
-  !define VERSION "10.6.2"
+  !define VERSION "10.9.1"
 !endif
 !ifndef ARC_EXE
   !define ARC_EXE "..\target\x86_64-pc-windows-gnu\release\Arc.exe"

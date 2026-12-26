@@ -104,6 +104,7 @@ struct Row {
     top: f32,
     height: f32,
     compact: bool,
+    reason_lines: usize,
     indent: f32,
     lines: Vec<String>,
 }
@@ -134,6 +135,7 @@ fn flow(ts: &[Task], base: &mut PathT, y: &mut f32, out: &mut Vec<Row>) {
             top: *y,
             height: h,
             compact: false,
+            reason_lines: 0,
             indent,
             lines,
         });
@@ -227,21 +229,21 @@ fn paint_card(
 ) {
     let at = |x, y| r.min + vec2(x, y) * z;
     let s = counts(&n.tasks);
-    if z > 0.45 {
+    if z > 0.45 && palette().bg.r() > 128 {
         p.add(
             Shadow {
-                offset: [0, (8. * z).min(18.) as i8],
-                blur: (24. * z).min(64.) as u8,
+                offset: [0, (3. * z).min(9.) as i8],
+                blur: (12. * z).min(36.) as u8,
                 spread: 0,
-                color: Color32::from_black_alpha(42),
+                color: Color32::from_black_alpha(24),
             }
-            .as_shape(r, 11. * z),
+            .as_shape(r, 12. * z),
         );
     }
     rect(
         p,
         r,
-        11. * z,
+        12. * z,
         palette().card,
         if active {
             palette().acc
@@ -250,67 +252,46 @@ fn paint_card(
         },
     );
     if n.stage() && s[1] > 0 {
-        let tint = if s[0] == s[1] {
-            palette().green
-        } else {
-            palette().acc
-        };
-        p.rect_filled(
-            Rect::from_min_size(at(118., 23.), vec2(45., 4.) * z),
-            2,
-            palette().border,
-        );
-        p.rect_filled(
-            Rect::from_min_size(at(118., 23.), vec2(45. * s[0] as f32 / s[1] as f32, 4.) * z),
-            2,
-            tint,
-        );
-        label(
-            p,
-            at(170., 25.),
-            &format!("{}/{}", s[0], s[1]),
-            11. * z,
+        p.text(
+            at(196., 24.),
+            Align2::RIGHT_CENTER,
+            format!("{} / {}", s[0], s[1]),
+            FontId::proportional((12. * z).max(1.)),
             palette().dim,
         );
     }
     let mut x = 16.;
+    let stroke = Stroke::new((1.5 * z).max(0.6), palette().dim);
     if n.stage() {
-        ring(p, at(26., 25.), 9. * z, s);
-        let tag = Rect::from_center_size(at(75., 25.), vec2(69., 20.) * z);
-        p.rect_filled(tag, 10. * z, palette().on);
-        x = 49.;
-        center(
-            p,
-            at(249., 25.),
-            if n.collapsed { "›" } else { "⌄" },
-            17. * z,
-            palette().dim,
-        )
-    }
-    label(
-        p,
-        at(x, 25.),
-        &if n.stage() {
-            if english() {
-                format!("STAGE {:02}", i + 1)
-            } else {
-                format!("ЭТАП {:02}", i + 1)
-            }
-        } else if n.kind == 7 {
-            tr("ТЕКСТ", "TEXT").into()
+        ring(p, at(25., 24.), 8. * z, s);
+        x = 42.;
+        let pts = if n.collapsed {
+            [at(247., 20.), at(251., 24.), at(247., 28.)]
         } else {
-            tr("ЗАМЕТКА", "NOTE").into()
-        },
-        11. * z,
-        palette().acc,
-    );
-    center(
-        p,
-        at(if n.stage() { 221. } else { 249. }, 25.),
-        "✎",
-        16. * z,
-        palette().dim,
-    );
+            [at(245., 22.), at(249., 26.), at(253., 22.)]
+        };
+        p.add(Shape::line(pts.to_vec(), stroke));
+    }
+    let kind = if n.stage() {
+        format!("{} {}", tr("Этап", "Stage"), i + 1)
+    } else if n.kind == 7 {
+        tr("Текст", "Text").into()
+    } else {
+        tr("Заметка", "Note").into()
+    };
+    label(p, at(x, 24.), &kind, 12. * z, palette().dim);
+    let px = if n.stage() { 221. } else { 249. };
+    p.add(Shape::line(
+        vec![
+            at(px - 6., 30.),
+            at(px - 5., 26.),
+            at(px + 3., 18.),
+            at(px + 6., 21.),
+            at(px - 2., 29.),
+            at(px - 6., 30.),
+        ],
+        stroke,
+    ));
     let mut y = 52.;
     for ln in &l.title {
         label(p, at(16., y), ln, 17. * z, palette().fg);
@@ -396,8 +377,8 @@ fn paint_card(
         let (who, c) = owner(&t.owner);
         let w = if t.owner == "me" { 49. } else { 39. };
         let b = Rect::from_min_size(at(252. - w, y - 8.), vec2(w, 16.) * z);
-        p.rect_filled(b, 4, c.gamma_multiply(0.14));
-        center(p, b.center(), who, 10. * z, c);
+
+        center(p, b.center(), who, 11. * z, c);
         center(p, at(264., y), "+", 15. * z, palette().dim);
         let s = plan::state(t);
         let dep = waits.get(&t.uid);
@@ -408,44 +389,36 @@ fn paint_card(
         };
         let sy = y + 16. * row.lines.len().max(1) as f32;
         let c = status_color(eff);
-        let reason = if !t.waiting.is_empty() && matches!(s, 2 | 3) {
-            t.waiting.clone()
-        } else if eff == 3 {
-            dep.map(|d| d.join(", ")).unwrap_or_default()
-        } else {
-            String::new()
-        };
         if !row.compact {
-            let name = plan::labels()[eff];
-            let font = FontId::proportional((11. * z).max(1.));
-            let galley = p.layout_no_wrap(name.into(), font.clone(), c);
-            let w = galley.size().x + 21. * z;
+            let reason = block_reason(t, waits);
             let start = at(x + 13., sy + 1.);
-            p.rect_filled(
-                Rect::from_min_size(start - vec2(0., 8. * z), vec2(w, 16. * z)),
-                8. * z,
-                c.gamma_multiply(0.13),
-            );
-            p.circle_filled(start + vec2(7. * z, 0.), 2.2 * z, c);
-            p.galley(start + vec2(13. * z, -galley.size().y / 2.), galley, c);
-            if !reason.is_empty() {
-                let width = (258. - x - 18.) * z - w;
-                if width > 18. * z {
-                    let mut job = eframe::egui::text::LayoutJob::simple_singleline(
-                        reason,
-                        font,
-                        palette().dim,
-                    );
-                    job.wrap.max_width = width;
-                    job.wrap.max_rows = 1;
-                    job.wrap.break_anywhere = true;
-                    let text = p.layout_job(job);
-                    p.galley(
-                        start + vec2(w + 5. * z, -text.size().y / 2.),
-                        text,
-                        palette().dim,
-                    );
+            let width = (258. - x - 13.) * z;
+            let line = |text: &str, dy: f32, offset: f32, rows: usize, color: Color32| {
+                let mut job = eframe::egui::text::LayoutJob::simple(
+                    text.to_owned(),
+                    FontId::proportional((11.5 * z).max(1.)),
+                    color,
+                    (width - offset * z).max(1.),
+                );
+                job.wrap.max_rows = rows;
+                job.wrap.break_anywhere = true;
+                let g = p.layout_job(job);
+                p.galley(start + vec2(offset * z, (dy - 7.) * z), g, color);
+            };
+            p.circle_filled(start + vec2(3. * z, 0.), 2.5 * z, c);
+            if reason.is_empty() || row.reason_lines > 0 {
+                line(plan::labels()[eff], 0., 10., 1, c);
+                if !reason.is_empty() {
+                    line(&reason, 16., 0., row.reason_lines, palette().dim)
                 }
+            } else {
+                line(
+                    &format!("{} · {}", plan::labels()[eff], reason),
+                    0.,
+                    10.,
+                    1,
+                    c,
+                )
             }
         }
         badge(
@@ -666,7 +639,19 @@ fn normalize(n: &mut Node) {
     }
 }
 
-fn board_layouts(project: &Project) -> Vec<Layout> {
+fn block_reason(t: &Task, waits: &HashMap<String, Vec<String>>) -> String {
+    let state = plan::state(t);
+    if !t.waiting.is_empty() && matches!(state, 2 | 3) {
+        return t.waiting.clone();
+    }
+    if !matches!(state, 2 | 4) {
+        if let Some(v) = waits.get(&t.uid) {
+            return v.join(", ");
+        }
+    }
+    String::new()
+}
+fn board_layouts(project: &Project, waits: &HashMap<String, Vec<String>>) -> Vec<Layout> {
     let mut layouts: Vec<_> = project.nodes.iter().map(layout).collect();
     for (n, l) in project.nodes.iter().zip(&mut layouts) {
         if !n.stage() || l.rows.is_empty() {
@@ -678,6 +663,23 @@ fn board_layouts(project: &Project) -> Vec<Layout> {
             .filter(|b| b.art == 0 && b.y > n.y && (b.x - n.x).abs() < 278.)
             .map(|b| b.y - n.y - 14.)
             .fold(f32::INFINITY, f32::min);
+        let mut available = (clearance - l.size.y).max(0.);
+        let mut added = 0.;
+        for row in &mut l.rows {
+            row.top += added;
+            let reason = block_reason(task_ref(&n.tasks, &row.path), waits);
+            if !reason.is_empty() && available >= 16. {
+                row.reason_lines = wrap(&reason, (198. - row.indent) / 12., 2)
+                    .len()
+                    .min((available / 16.) as usize);
+                let grow = row.reason_lines as f32 * 16.;
+                row.height += grow;
+                added += grow;
+                available -= grow;
+            }
+        }
+        l.size.y += added;
+        l.add += added;
         if clearance >= l.size.y {
             continue;
         }
@@ -685,7 +687,8 @@ fn board_layouts(project: &Project) -> Vec<Layout> {
         for row in &mut l.rows {
             row.top -= saved;
             let t = task_ref(&n.tasks, &row.path);
-            if matches!(plan::state(t), 0 | 4)
+            if !waits.contains_key(&t.uid)
+                && matches!(plan::state(t), 0 | 4)
                 && !project
                     .edges
                     .iter()
@@ -728,7 +731,8 @@ impl App {
         let ctx = ui.ctx().clone();
         let painter = ui.painter().with_clip_rect(area);
         let p = &painter;
-        let layouts = board_layouts(self.p());
+        let waits = plan::blockers(self.p());
+        let layouts = board_layouts(self.p(), &waits);
         let mut bounds = Rect::NOTHING;
         for (n, l) in self.p().nodes.iter().zip(&layouts) {
             bounds = bounds.union(Rect::from_min_size(n.pos(), l.size))
@@ -788,7 +792,7 @@ impl App {
             .map(|(n, l)| Rect::from_min_size(win(n.pos()), l.size * z))
             .collect();
         let hit = rects.iter().rposition(|r| r.contains(mouse));
-        let waits = plan::blockers(self.p());
+
         let mut edge = None;
         let ids: HashMap<_, _> = self
             .p()
@@ -892,6 +896,19 @@ impl App {
                 .rows
                 .iter()
                 .find(|row| local.y >= row.top && local.y < row.top + row.height);
+            if allowed && self.drag.is_none() {
+                if let Some(row) = row {
+                    let reason = block_reason(task_ref(&n.tasks, &row.path), &waits);
+                    if !reason.is_empty() && local.y > row.top + 16. * row.lines.len() as f32 + 6. {
+                        let zone = Rect::from_min_size(
+                            rects[i].min + vec2(0., row.top) * z,
+                            vec2(278., row.height) * z,
+                        );
+                        ui.interact(zone, ui.id().with(("reason", i, &row.path)), Sense::hover())
+                            .on_hover_text(reason);
+                    }
+                }
+            }
             if let Some(Drag::Task(src, path)) = &self.drag {
                 if n.stage() {
                     let mut rr = rects[i];
@@ -1178,17 +1195,48 @@ impl App {
             let paint = p.with_clip_rect(mini.shrink(5.));
             let active = self.selected.unwrap_or_else(|| self.p().active());
             let mut chosen = None;
+            let centers: Vec<_> = rects.iter().map(|r| m(world(r.center()))).collect();
+            for e in &self.p().edges {
+                if let (Some(a), Some(b)) = (
+                    e[0].as_u64().and_then(|id| ids.get(&id)),
+                    e[1].as_u64().and_then(|id| ids.get(&id)),
+                ) {
+                    paint.line_segment(
+                        [centers[*a], centers[*b]],
+                        Stroke::new(1.5_f32, palette().dim.gamma_multiply(0.6)),
+                    );
+                }
+            }
             for (i, r) in rects.iter().enumerate() {
-                let rc = Rect::from_two_pos(m(world(r.min)), m(world(r.max)));
-                paint.rect_filled(
-                    rc,
-                    2,
-                    if active == i {
+                let rc = Rect::from_two_pos(m(world(r.min)), m(world(r.max)))
+                    .union(Rect::from_center_size(centers[i], Vec2::splat(10.)));
+                let radius = (rc.width().min(rc.height()) * 0.28).clamp(2., 7.);
+                if self.p().nodes[i].art == 0 {
+                    let col = if active == i {
                         palette().acc
                     } else {
-                        palette().dim.gamma_multiply(0.65)
-                    },
-                );
+                        palette().dim
+                    };
+                    paint.circle(
+                        centers[i],
+                        radius,
+                        palette().card,
+                        Stroke::new(if active == i { 2.0_f32 } else { 1.5_f32 }, col),
+                    );
+                    if active == i {
+                        paint.circle_filled(centers[i], radius * 0.55, col);
+                    }
+                } else {
+                    paint.rect_filled(
+                        rc,
+                        2,
+                        if active == i {
+                            palette().acc
+                        } else {
+                            palette().border
+                        },
+                    );
+                }
                 if rc.contains(mouse) {
                     chosen = Some(i)
                 }
@@ -1232,9 +1280,36 @@ fn tight_column_keeps_active_labels_and_positions() {
         y: h,
         ..Default::default()
     });
-    let result = board_layouts(&p);
+    let result = board_layouts(&p, &plan::blockers(&p));
     assert!(result[0].rows[0].compact);
     assert!(!result[0].rows[1].compact);
     assert_eq!(result[0].size.y, h - 18.);
     assert_eq!(p.nodes[1].y, h);
+}
+#[test]
+fn blocker_space_respects_neighbor() {
+    let mut p = Project::default();
+    let mut t = task("Export");
+    t.uid = "step".into();
+    plan::set(&mut t, 3);
+    t.waiting = "A long explanation for a dependency that needs a second line".into();
+    p.nodes.push(Node {
+        kind: 2,
+        tasks: vec![t],
+        ..Default::default()
+    });
+    let base = layout(&p.nodes[0]).size.y;
+    let l = board_layouts(&p, &HashMap::new());
+    assert_eq!(l[0].rows[0].reason_lines, 2);
+    assert_eq!(l[0].size.y, base + 32.);
+    p.nodes.push(Node {
+        id: 1,
+        kind: 2,
+        y: base + 16.,
+        ..Default::default()
+    });
+    let l = board_layouts(&p, &HashMap::new());
+    assert_eq!(l[0].size.y, base);
+    assert_eq!(l[0].rows[0].reason_lines, 0);
+    assert!(!l[0].rows[0].compact);
 }

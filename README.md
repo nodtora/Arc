@@ -4,7 +4,7 @@
 <p align="center">Connect Codex or Claude Desktop through MCP and ask your AI assistant what’s blocking your next build. It can read the tasks, notes and dependencies on your roadmap directly.</p>
 
 <p align="center">
-  <img alt="Release candidate 10.6.2" src="https://img.shields.io/badge/RC-10.6.2-3454ff">
+  <img alt="Release candidate 10.9.1" src="https://img.shields.io/badge/RC-10.9.1-3454ff">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-1674d1">
   <img alt="Rust and egui" src="https://img.shields.io/badge/Rust-egui-c96235">
   <img alt="MCP read only" src="https://img.shields.io/badge/MCP-read--only-198761">
@@ -28,7 +28,7 @@ Your writer is finishing the demo script. The artist can start on the environmen
 
 ## Quick start
 
-1. Open [Releases](https://github.com/nodtora/Arc/releases) and expand **Assets**. Download **Arc-Windows-x64-10.6.2.zip** for the installer and demo, or **Arc-Setup-10.6.2.exe** for the installer alone.
+1. Open [Releases](https://github.com/nodtora/Arc/releases) and expand **Assets**. Download **Arc-Windows-x64-10.9.1.zip** for the installer and demo, or **Arc-Setup-10.9.1.exe** for the installer alone.
 2. Extract the ZIP, run the installer and choose English on first launch. Arc runs on Windows 10 or 11 x64 with OpenGL 3.3. You can use it offline without Rust, an IDE or an AI account.
 3. Click the arrow beside **Export**, choose **Import from JSON** and open **Night-Radio.json**.
 4. Open **What’s next**. You can check the mic and draw the cover while you wait for the studio. Mark **Record the episode** complete in the demo and watch **Publish the episode** become available.
@@ -38,6 +38,12 @@ Your writer is finishing the demo script. The artist can start on the environmen
 > What’s blocking the release? Which tasks can I pick up while I wait?
 
 Click **MCP** and select **Codex** or **Claude Desktop**. Connect your client, restart it if needed, then copy the question into the chat and review it before sending. The assistant can follow dependencies back to the original blocker. In Night Radio, publishing depends on recording, and recording is waiting for studio confirmation.
+
+### Project Context and agent profiles
+
+Open **Context** beside Export. Add named sections for decisions, constraints or links to repository instructions. Under **Agent profiles**, choose stages, tags and the sections each role needs. Save, then open **MCP** and select a profile before copying a question. Use the Night Radio demo’s Producer profile to see how a publishing task depends on a recording outside its scope.
+
+Enter comma-separated tags in the task editor. Search for `#release` in the sidebar to locate matching stages. Existing maps need no migration. Context, tags and profiles travel with the map, including in exports. Review them before sharing.
 
 The MCP server is **read-only**. The client can read **every map in the connected file**, and your AI provider may process the content it retrieves. To try it with just the demo, follow the [isolated MCP setup](docs/MCP.md).
 

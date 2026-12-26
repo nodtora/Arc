@@ -1,6 +1,6 @@
 use super::*;
 pub fn glyph(p: &Painter, c: Pos2, k: &str, col: Color32) {
-    let st = Stroke::new(1.45_f32, col);
+    let st = Stroke::new(1.5_f32, col);
     let line = |pts: &[(f32, f32)]| {
         p.add(Shape::line(
             pts.iter().map(|(x, y)| c + vec2(*x, *y)).collect(),
@@ -8,6 +8,17 @@ pub fn glyph(p: &Painter, c: Pos2, k: &str, col: Color32) {
         ));
     };
     match k {
+        "context" => {
+            p.rect_stroke(
+                Rect::from_center_size(c, vec2(15., 17.)),
+                3,
+                st,
+                StrokeKind::Inside,
+            );
+            line(&[(-3., -3.), (3., -3.)]);
+            line(&[(-3., 1.), (3., 1.)]);
+            line(&[(-3., 5.), (0., 5.)]);
+        }
         "search" => {
             p.circle_stroke(c - vec2(1.5, 1.5), 5.4, st);
             line(&[(2.5, 2.5), (7., 7.)])
@@ -104,11 +115,19 @@ pub fn control(ui: &mut Ui, r: Rect, k: &str, text: &str, kind: u8) -> Response 
             StrokeKind::Inside,
         );
     }
+    if res.has_focus() {
+        p.rect_stroke(
+            r.expand(1.),
+            9,
+            Stroke::new(1.5_f32, palette().acc),
+            StrokeKind::Outside,
+        );
+    }
     if text.is_empty() {
         glyph(p, r.center(), k, color)
     } else {
         let left = r.left_center();
-        glyph(p, left + vec2(19., 0.), k, color);
+        glyph(p, left + vec2(18., 0.), k, color);
         label(p, left + vec2(36., 0.), text, 14., color);
     }
     res
@@ -148,7 +167,7 @@ pub fn split(ui: &mut Ui, r: Rect, k: &str, text: &str, open: bool) -> (Response
     p.rect_stroke(r, 8, line, StrokeKind::Inside);
     p.line_segment([pos2(cut, r.top() + 8.), pos2(cut, r.bottom() - 8.)], line);
     let left = main.left_center();
-    glyph(p, left + vec2(19., 0.), k, palette().fg);
+    glyph(p, left + vec2(18., 0.), k, palette().fg);
     label(p, left + vec2(36., 0.), text, 14., palette().fg);
     let c = arrow.center() + vec2(0., if open { -1. } else { 0.5 });
     let d = if open { -2.5 } else { 2.5 };

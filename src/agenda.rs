@@ -24,6 +24,10 @@ pub fn task_status(ui: &mut Ui, t: &mut Task) {
     if matches!(s, 2 | 3) {
         ui.add(TextEdit::singleline(&mut t.waiting).hint_text(tr("Чего ждём?", "Waiting for…")));
     }
+    ui.add(TextEdit::singleline(&mut t.arc_tags).hint_text(tr(
+        "Теги через запятую · арт, демо",
+        "Comma-separated tags · art, demo",
+    )));
     ui.add(TextEdit::singleline(&mut t.note).hint_text(tr("Заметка", "Note")));
 }
 impl App {
